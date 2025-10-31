@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lukyamuzi Family Vote</title>
+
+  <style>
+  /* ------------------------- Base Styles ------------------------- */
+  * { 
+    margin: 0; 
+    padding: 0; 
+    box-sizing: border-box; 
+  }
+
+  body {
+    font-family: Arial, sans-serif;
+    background-color: #f5f5f5;
+    padding: 20px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Game board */
+  #game { 
+    display: grid; 
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); 
+    gap: 4vw; 
+    margin: 6vw auto; 
+    width: 90vw; 
+    max-width: 420px; 
+  }
+
+  /* UI Elements */
+  #lives { 
+    text-align: center; 
+    font-size: 30px; 
+    margin-top: 20px; 
+    color: green; 
+    font-weight: bold;
+  }
+  
+  #matched-count { 
+    text-align: center; 
+    font-size: 20px; 
+    margin-top: 10px; 
+    color: purple; 
+    font-weight: bold;
+  }
+  
+  #game-over, 
+  #win-message { 
+    display: none; 
+    text-align: center; 
+    font-size: 24px; 
+    color: rgb(228, 51, 199); 
+    margin: 20px 0;
+  }
+
+  /* Card */
+  .card {
+    width: 100%;
+    aspect-ratio: 1/1;
+    background-color: rgb(70, 12, 231);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    cursor: pointer;
+    border-radius: 2vw;
+    user-select: none;
+    overflow: hidden;
+    padding: 0.5vw;
+    min-width: 70px;
+    min-height: 70px;
+    max-width: 120px;
+    max-height: 120px;
+    position: relative;
+    border: none;
+    transition: transform 0.3s ease;
+  }
+
+  .card:hover {
+    transform: scale(1.05);
+  }
+
+  /* face-down label (PLP) */
+  .card-back {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
+    font-weight: 700;
+    font-size: clamp(12px, 2.5vw, 16px);
+    text-align: center;
+    pointer-events: none;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  }
+
+  .flipped { 
+    background-color: gold; 
+  }
+  
+  .matched { 
+    background-color: #4caf50 !important; 
+    color: #fff !important; 
+    border: 2px solid #222; 
+    cursor: default;
+  }
+
+  /* Card content when flipped */
+  .card-content { 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: flex-end; 
+    width: 100%; 
+    height: 100%; 
+    position: relative; 
+  }
+  
+  .card-img-bg { 
+    position: absolute; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 70%; 
+    object-fit: cover; 
+    border-radius: 10px 10px 0 0; 
+    z-index: 1; 
+    display: block; 
+  }
+  
+  .card-name { 
+    position: absolute; 
+    bottom: 8px; 
+    left: 0; 
+    width: 100%; 
+    font-size: 14px; 
+    color: #fff; 
+    text-align: center; 
+    word-break: break-word; 
+    line-height: 1.1; 
+    z-index: 2; 
+    background: rgba(0, 0, 0, 0.4); 
+    padding: 2px 0; 
+    border-radius: 0 0 10px 10px; 
+  }
+
+  /* Restart button */
+  #restart-btn { 
+    padding: 12px 24px; 
+    font-size: 18px; 
+    cursor: pointer; 
+    border: none; 
+    border-radius: 6px; 
+    background-color: rgb(153, 19, 72); 
+    color: #fff; 
+    transition: background-color 200ms ease-in-out; 
+    margin: 20px auto;
+  }
+  
+  #restart-btn:hover {
+    background-color: rgb(133, 9, 62);
+  }
+  
+  .restart-container { 
+    text-align: center; 
+    margin-top: 20px; 
+  }
+
+  /* Winner area */
+  #winner { 
+    display: none; 
+    text-align: center; 
+    margin-top: 12px; 
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  }
+  
+  #winner-img { 
+    width: 160px; 
+    height: 160px; 
+    border-radius: 12px; 
+    object-fit: cover; 
+    border: 2px solid #333; 
+    display: block; 
+    margin: 10px auto; 
+  }
+  
+  #winner-text { 
+    font-size: 22px; 
+    color: purple; 
+    margin-bottom: 8px; 
+    font-weight: bold;
+  }
+
+  /* Celebration overlay */
+  #celebration {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    overflow: hidden;
+    display: none;
+  }
+
+  .balloon {
+    position: absolute;
+    width: 48px;
+    height: 64px;
+    border-radius: 50% 50% 50% 50%;
+    opacity: 0.95;
+    transform-origin: center bottom;
+    animation: balloonFloat linear forwards;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.25);
+  }
+  
+  .balloon::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -12px;
+    width: 2px;
+    height: 16px;
+    background: rgba(0, 0, 0, 0.15);
+    transform: translateX(-50%);
+  }
+
+  @keyframes balloonFloat {
+    0% { transform: translateY(0) scale(0.95) rotate(-6deg); opacity: 0; }
+    10% { opacity: 1; }
+    100% { transform: translateY(-120vh) scale(1) rotate(6deg); opacity: 1; }
+  }
+
+  .firework {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0);
+    animation: fireworkBurst 700ms ease-out forwards;
+    pointer-events: none;
+  }
+
+  @keyframes fireworkBurst {
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+    60% { transform: translate(-50%, -50%) scale(1.6); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
+  }
+
+  /* make sure winner area is above celebration content */
+  #winner { 
+    z-index: 10000; 
+    position: relative; 
+  }
+
+  /* ------------------------- Responsive Styles ------------------------- */
+  @media (max-width: 896px) {
+    #game { 
+      grid-template-columns: repeat(2, minmax(44vw, 1fr)); 
+      gap: 3vw; 
+      margin: 4vw auto; 
+      width: 98vw; 
+      max-width: 100vw; 
+    }
+    
+    .card { 
+      font-size: 5vw; 
+      border-radius: 4vw; 
+      min-width: 44vw; 
+      min-height: 44vw; 
+      max-width: 48vw; 
+      max-height: 48vw; 
+      padding: 1vw; 
+    }
+    
+    .card-img-bg { 
+      border-radius: 4vw 4vw 0 0; 
+      height: 60%; 
+    }
+    
+    .card-name { 
+      font-size: 5vw; 
+      padding: 1vw 0; 
+      border-radius: 0 0 4vw 4vw; 
+    }
+    
+    #lives { 
+      font-size: 7vw; 
+    }
+    
+    #matched-count { 
+      font-size: 5vw; 
+    }
+  }
+
+  @media (max-width: 640px) {
+    #game { 
+      grid-template-columns: repeat(2, minmax(44vw, 1fr)); 
+      gap: 2vw; 
+      margin: 2vw auto; 
+      width: 99vw; 
+      max-width: 100vw; 
+    }
+    
+    .card { 
+      font-size: 6vw; 
+      border-radius: 6vw; 
+      min-width: 44vw; 
+      min-height: 44vw; 
+      max-width: 48vw; 
+      max-height: 48vw; 
+      padding: 2vw; 
+    }
+    
+    .card-img-bg { 
+      border-radius: 6vw 6vw 0 0; 
+      height: 60%; 
+    }
+    
+    .card-name { 
+      font-size: 6vw; 
+      padding: 2vw 0; 
+      border-radius: 0 0 6vw 6vw; 
+    }
+    
+    #lives { 
+      font-size: 8vw; 
+    }
+    
+    #matched-count { 
+      font-size: 6vw; 
+    }
+  }
+
+  </style>
+</head>
+<body>
+  <!-- Game UI -->
+  <div id="lives">Votes Left: 10</div>
+  <div id="matched-count">Matched Pairs: 0</div>
+  <div id="game" aria-live="polite"></div>
+  <div id="game-over">Vote over!</div>
+  <div id="win-message">Congratulations!</div>
+
+  <!-- Winner display: message + image (hidden until game end) -->
+  <div id="winner">
+    <div id="winner-text"></div>
+    <img id="winner-img" alt="winner">
+  </div>
+
+  <!-- Restart button at the bottom -->
+  <div class="restart-container">
+    <button id="restart-btn" type="button">Restart Vote</button>
+  </div>
+
+  <!-- Celebration container (populated dynamically) -->
+  <div id="celebration" aria-hidden="true"></div>
+  
+<script>
+/* ========================================================================== */
+/* Organized JS — DOM refs, config, state, helpers, game logic, init           */
+/* ========================================================================== */
+
+/* ----------------------- DOM references ---------------------------------- */
+const DOM = {
+  gameArea: document.getElementById('game'),
+  lives: document.getElementById('lives'),
+  matchedCount: document.getElementById('matched-count'),
+  gameOverBlock: document.getElementById('game-over'),
+  winMessage: document.getElementById('win-message'),
+  restartBtn: document.getElementById('restart-btn'),
+  winnerContainer: document.getElementById('winner'),
+  winnerText: document.getElementById('winner-text'),
+  winnerImg: document.getElementById('winner-img'),
+  celebrationContainer: document.getElementById('celebration')
+};
+
+/* ----------------------- Config / assets -------------------------------- */
+const IMAGES = {
+  Benja: 'images/Benja.jpg',
+  Miria: 'images/Miria.jpg',
+  Phionah: 'images/Phionah.jpg',
+  Deborah: 'images/Deborah.jpg',
+  Allen: 'images/Allen.jpg',
+  Joram: 'images/Joram.jpg',
+  Gerald: 'images/Gerald.jpg',
+  Geofrey: 'images/Geofrey.jpg',
+  Gideon: 'images/Gideon.jpg',
+  fallback: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect fill="%23cccccc" width="100%" height="100%"/></svg>'
+};
+
+const NAME_POOL = Object.keys(IMAGES).filter(k => k !== 'fallback');
+
+/* ----------------------- Game state ------------------------------------- */
+const gameState = {
+  livesLeft: 10,
+  firstCard: null,
+  secondCard: null,
+  lockBoard: false,
+  matchedPairs: 0,
+  firstMatchedName: null,
+  isFirstPlay: true,
+  celebrationInterval: null
+};
+
+const cardsArray = [
+  'Benja', 'Miria',
+  'Phionah', 'Deborah',
+  'Allen', 'Joram',
+  'Gerald', 'Geofrey',
+  'Benja', 'Gideon',
+  'Gideon', 'Miria',
+  'Deborah', 'Geofrey',
+  'Allen', 'Phionah',
+  'Gerald', 'Joram'
+];
+
+const cardValues = [...cardsArray];
+const TOTAL_PAIRS = Math.floor(cardValues.length / 2);
+
+/* ----------------------- Helpers ---------------------------------------- */
+function shuffleDeck() {
+  cardValues.sort(() => 0.5 - Math.random());
+}
+
+function setLives(n) {
+  gameState.livesLeft = n;
+  DOM.lives.textContent = `Votes Left: ${gameState.livesLeft}`;
+}
+
+function setMatchedCount(n) {
+  gameState.matchedPairs = n;
+  DOM.matchedCount.textContent = `Matched Pairs: ${gameState.matchedPairs}`;
+}
+
+function showRestart(show = true) {
+  DOM.restartBtn.style.display = show ? 'inline-block' : 'none';
+}
+
+function showWinnerArea(show = true) {
+  DOM.winnerContainer.style.display = show ? 'block' : 'none';
+}
+
+/* ----------------------- Preload images -------------------------------- */
+function preloadImages() {
+  const names = Object.keys(IMAGES).filter(k => k !== 'fallback');
+  const tasks = names.map(name => {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve({ name, ok: true });
+      img.onerror = () => {
+        console.warn(`Missing image for "${name}" — using fallback.`);
+        resolve({ name, ok: false });
+      };
+      img.src = IMAGES[name];
+    });
+  });
+  return Promise.all(tasks);
+}
+
+/* ----------------------- Card creation / UI ----------------------------- */
+function createCards() {
+  DOM.gameArea.innerHTML = '';
+  setMatchedCount(0);
+  
+  cardValues.forEach(symbol => {
+    const card = document.createElement('button');
+    card.className = 'card';
+    card.type = 'button';
+    card.setAttribute('data-symbol', symbol);
+    card.setAttribute('aria-label', `${symbol} card`);
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.innerHTML = `<span class="card-back">PLP</span>`;
+    card.addEventListener('click', flipCard);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        card.click();
+      }
+    });
+    DOM.gameArea.appendChild(card);
+  });
+}
+
+/* ----------------------- Flip / match logic ----------------------------- */
+function flipCard() {
+  if (gameState.lockBoard) return;
+  if (this === gameState.firstCard) return;
+  if (this.disabled) return;
+
+  this.classList.add('flipped');
+
+  const symbol = this.getAttribute('data-symbol');
+  const imgSrc = IMAGES[symbol] || IMAGES.fallback;
+
+  // Create card content with image and name only
+  this.innerHTML = `
+    <div class="card-content">
+      <img class="card-img-bg" src="${imgSrc}" alt="${symbol}">
+      <div class="card-name">${symbol}</div>
+    </div>`;
+
+  if (!gameState.firstCard) {
+    gameState.firstCard = this;
+    return;
+  }
+
+  gameState.secondCard = this;
+  checkForMatch();
+}
+
+function checkForMatch() {
+  if (!gameState.firstCard || !gameState.secondCard) return;
+  
+  const a = gameState.firstCard.getAttribute('data-symbol');
+  const b = gameState.secondCard.getAttribute('data-symbol');
+  const isMatch = a === b;
+
+  if (isMatch) {
+    if (!gameState.firstMatchedName) gameState.firstMatchedName = a;
+    matchedPairFound(a);
+  } else {
+    unflipCards();
+  }
+}
+
+function matchedPairFound(matchedName) {
+  gameState.matchedPairs++;
+  setMatchedCount(gameState.matchedPairs);
+
+  if (gameState.firstCard) {
+    gameState.firstCard.disabled = true;
+    gameState.firstCard.classList.add('matched');
+  }
+  
+  if (gameState.secondCard) {
+    gameState.secondCard.disabled = true;
+    gameState.secondCard.classList.add('matched');
+  }
+
+  resetSelection();
+
+  if (gameState.matchedPairs >= TOTAL_PAIRS) {
+    const winnerNameParam = (gameState.isFirstPlay && gameState.firstMatchedName) 
+      ? gameState.firstMatchedName 
+      : matchedName;
+    
+    endGame(true, winnerNameParam);
+    gameState.isFirstPlay = false;
+  }
+}
+
+function unflipCards() {
+  gameState.lockBoard = true;
+  setLives(gameState.livesLeft - 1);
+
+  setTimeout(() => {
+    if (gameState.firstCard) {
+      gameState.firstCard.classList.remove('flipped');
+      gameState.firstCard.innerHTML = `<span class="card-back">PLP</span>`;
+    }
+    
+    if (gameState.secondCard) {
+      gameState.secondCard.classList.remove('flipped');
+      gameState.secondCard.innerHTML = `<span class="card-back">PLP</span>`;
+    }
+    
+    resetSelection();
+    
+    if (gameState.livesLeft <= 0) {
+      endGame(false);
+    }
+  }, 900);
+}
+
+function resetSelection() {
+  gameState.firstCard = null;
+  gameState.secondCard = null;
+  gameState.lockBoard = false;
+}
+
+/* ----------------------- Celebration helpers --------------------------- */
+function clearCelebration() {
+  const c = DOM.celebrationContainer;
+  if (!c) return;
+  c.innerHTML = '';
+  c.style.display = 'none';
+  
+  if (gameState.celebrationInterval) {
+    clearInterval(gameState.celebrationInterval);
+    gameState.celebrationInterval = null;
+  }
+}
+
+function createBalloon() {
+  const container = DOM.celebrationContainer;
+  const colors = ['#ff5e6c', '#ffbe0b', '#8ac926', '#1982c4', '#6a4c93', '#ff7ab6'];
+  const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
+  
+  const b = document.createElement('div');
+  b.className = 'balloon';
+  const w = 36 + Math.round(Math.random() * 32);
+  const left = Math.random() * (vw - w);
+  const delay = Math.random() * 800;
+  const dur = 3500 + Math.random() * 2500;
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  
+  b.style.left = `${left}px`;
+  b.style.bottom = `${-100 - Math.random() * 60}px`;
+  b.style.width = `${w}px`;
+  b.style.height = `${Math.round(w * 1.35)}px`;
+  b.style.background = color;
+  b.style.animationDuration = `${dur}ms`;
+  b.style.animationDelay = `${delay}ms`;
+  container.appendChild(b);
+  
+  setTimeout(() => {
+    if (b.parentNode === container) {
+      container.removeChild(b);
+    }
+  }, dur + delay);
+}
+
+function createFirework() {
+  const container = DOM.celebrationContainer;
+  const colors = ['#ff5e6c', '#ffbe0b', '#8ac926', '#1982c4', '#6a4c93', '#ff7ab6'];
+  const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
+  const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
+  
+  const f = document.createElement('div');
+  f.className = 'firework';
+  const rx = Math.random() * vw;
+  const ry = Math.random() * vh;
+  
+  f.style.left = `${rx}px`;
+  f.style.top = `${ry}px`;
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  f.style.color = color;
+  f.style.animationDelay = `${Math.random() * 600}ms`;
+  container.appendChild(f);
+  
+  setTimeout(() => {
+    if (f.parentNode === container) {
+      container.removeChild(f);
+    }
+  }, 700);
+}
+
+function startContinuousCelebration() {
+  const container = DOM.celebrationContainer;
+  container.style.display = 'block';
+  container.innerHTML = '';
+
+  for (let i = 0; i < 8; i++) {
+    createBalloon();
+    if (i < 4) createFirework();
+  }
+
+  gameState.celebrationInterval = setInterval(() => {
+    if (Math.random() > 0.3) createBalloon();
+    if (Math.random() > 0.5) createFirework();
+  }, 800);
+}
+
+/* ----------------------- End / reset game ------------------------------- */
+function endGame(isWin, winnerNameParam = null) {
+  DOM.gameArea.style.display = 'none';
+  DOM.winMessage.style.display = 'none';
+  DOM.lives.style.display = 'none';
+  DOM.gameOverBlock.style.display = 'none';
+  showWinnerArea(false);
+  
+  showRestart(true);
+  clearCelebration();
+
+  let winnerName;
+  if (gameState.isFirstPlay && gameState.firstMatchedName) {
+    winnerName = gameState.firstMatchedName;
+  } else if (winnerNameParam) {
+    winnerName = winnerNameParam;
+  } else {
+    winnerName = NAME_POOL[Math.floor(Math.random() * NAME_POOL.length)];
+  }
+
+  DOM.winnerText.textContent = `${winnerName} has won the vote!`;
+  DOM.winnerImg.src = IMAGES[winnerName] || IMAGES.fallback;
+  showWinnerArea(true);
+
+  if (isWin) {
+    DOM.winMessage.style.display = 'block';
+    DOM.winMessage.textContent = 'Congratulations! You won!';
+    startContinuousCelebration();
+  } else {
+    DOM.gameOverBlock.style.display = 'block';
+    DOM.gameOverBlock.textContent = 'Vote over! Better luck next time!';
+    startContinuousCelebration();
+  }
+  
+  gameState.isFirstPlay = false;
+}
+
+/* Reset full game to initial state */
+function resetGame() {
+  clearCelebration();
+  setLives(10);
+  setMatchedCount(0);
+  resetSelection();
+  DOM.gameArea.style.display = 'grid';
+  DOM.gameOverBlock.style.display = 'none';
+  DOM.winMessage.style.display = 'none';
+  DOM.lives.style.display = 'block';
+  showRestart(true);
+  showWinnerArea(false);
+  
+  gameState.isFirstPlay = false;
+  gameState.firstMatchedName = null;
+  
+  shuffleDeck();
+  createCards();
+}
+
+/* ----------------------- Event wiring & init ---------------------------- */
+DOM.restartBtn.addEventListener('click', resetGame);
+
+showRestart(true);
+
+/* Initial preload then render */
+shuffleDeck();
+preloadImages().finally(() => {
+  createCards();
+});
+
+/* ========================================================================== */
+</script>
+</body>
+</html>
